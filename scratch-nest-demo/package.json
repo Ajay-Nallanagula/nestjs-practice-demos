@@ -1,0 +1,20 @@
+{
+  "name": "scratch-nest-demo",
+  "version": "1.0.0",
+  "description": "build nestjs app from scratch",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.17",
+    "@nestjs/core": "^11.0.1",
+    "@nestjs/platform-express": "^11.0.1",
+    "reflect-metadata": "^0.2.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.1.6"
+  },
+  "author": "",
+  "license": "ISC"
+}

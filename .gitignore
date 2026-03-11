@@ -3,6 +3,8 @@
 /node_modules
 /build
 /tmp
+**/node_modules/
+
 
 # Logs
 logs
