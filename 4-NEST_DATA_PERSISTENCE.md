@@ -1115,6 +1115,8 @@ For example "@IsEmail", to check email format, password length etc.
 
 - [Interceptors](https://docs.nestjs.com/faq/request-lifecycle) in NestJS can be used for custom data serialization.
 
+ <img src="./assets/screens/Request_Response_Flow.png" alt="Request Response Flow" style="height:300px,width:500px"/>
+
 #### Interceptor Scenario Example:
 
 `Scenario`: We want to exclude the password field from the response when fetching user data. Password is a sensitive field and should not be exposed in API responses.
@@ -1150,4 +1152,291 @@ export class ExcludePasswordInterceptor implements NestInterceptor {
 }
 ```
 
+## Association using Nest and TypeORM:
 
+- What is an Association?
+  Association in TypeORM refers to the relationship between two or more entities in a database. It defines how entities are connected to each other and how they interact. Associations can be of different types, such as one-to-one, one-to-many, many-to-one, and many-to-many.
+
+- Types of Association:
+  - `one-to-one` :
+    <img src="./assets/screens/one-to-one.png" alt="One-to-One Association" style="height:300px,width:500px"/>
+    - In a one-to-one association, each record in one entity is associated with exactly one record in another entity. For example, a User entity might have a one-to-one relationship with a Profile entity, where each user has one profile and each profile belongs to one user.
+
+  - `one-to-many`
+  - `many-to-one`:
+    <img src="./assets/screens/one-to-many_or_many-to-one.png" alt="one-to-many_or_many-to-one.png" style="height:300px,width:500px"/>
+    - In a one-to-many association, a record in one entity can be associated with multiple records in another entity. For example, a User entity might have a one-to-many relationship with a Post entity, where each user can have multiple posts, but each post belongs to only one user.
+
+  - `many-to-many`
+    <img src="./assets/screens/many-to-many.png" alt="Many-to-Many Association" style="height:300px,width:500px"/>
+    - In a many-to-many association, records in one entity can be associated with multiple records in another entity, and vice versa. For example, a Student entity might have a many-to-many relationship with a Course entity, where each student can enroll in multiple courses, and each course can have multiple students enrolled.
+
+    ` NOTE: When using Asscociation records are not automatically fetched in Many-to-one or One-to-Many or Many-to-Many relationships. We need to use eager loading or lazy loading to fetch the related records.`
+
+#### OneToMany(() => Report, (report) => report.user)
+
+- What are these arguments in the OneToMany decorator?
+  - The first argument `() => Report` is a function that returns the target entity of the relationship, which is the Report entity in this case. This tells TypeORM that the User entity has a one-to-many relationship with the Report entity.
+  - If we aren't using the argument and and directly referencing the Report entity in User and User entity in Report, it will cause `circular dependency issues`. `So we use a function to defer the resolution of the Report entity until it's needed`, allowing TypeORM to properly resolve the relationship without `running into circular dependency problems`.
+  - The second argument `(report) => report.user` is a function that defines the inverse side of the relationship. It specifies how to access the User entity from the Report entity. In this case, it indicates that each Report has a property called user that references the User it belongs to.
+
+### Has-a Relationship Vs Is-a Relationship:
+
+**"Is-a" Relationship (Inheritance):**
+
+An "is-a" relationship represents **inheritance** where one entity is a subtype or specialized version of another entity. It implies that the child entity inherits all properties and behaviors of the parent entity through class hierarchy.
+
+**Example: Vehicle Hierarchy**
+
+```typescript
+// Parent Entity - Base class
+@Entity()
+export class Vehicle {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  make: string;
+
+  @Column()
+  model: string;
+
+  @Column()
+  year: number;
+
+  @Column()
+  type: string; // 'car', 'truck', 'motorcycle'
+}
+
+// Child Entity - Inherits from Vehicle (Car is a Vehicle)
+export class Car extends Vehicle {
+  @Column()
+  numberOfDoors: number;
+
+  @Column()
+  fuelType: string; // 'petrol', 'diesel', 'electric'
+}
+
+// Child Entity - Inherits from Vehicle (Truck is a Vehicle)
+export class Truck extends Vehicle {
+  @Column()
+  cargoCapacity: number;
+
+  @Column()
+  numberOfAxles: number;
+}
+```
+
+**TypeORM Single Table Inheritance:**
+
+```typescript
+@Entity()
+@TableInheritance({ pattern: "STI", column: { name: "type", type: "varchar" } })
+@ChildEntity("car")
+export class Car extends Vehicle {
+  @Column()
+  numberOfDoors: number;
+}
+
+@ChildEntity("truck")
+export class Truck extends Vehicle {
+  @Column()
+  cargoCapacity: number;
+}
+```
+
+**Key Characteristics of "Is-a":**
+
+- ✅ Specialized version of parent entity
+- ✅ Inherits all parent properties and methods
+- ✅ Represents a subtype relationship
+- ✅ Code reusability through inheritance
+- ✅ Single database table (with STI pattern) or multiple tables
+
+---
+
+**"Has-a" Relationship (Composition/Association):**
+
+A "has-a" relationship represents **composition or association** where one entity contains or owns another entity. It implies that one entity is made up of other entities.
+
+**Example: Car with Engine**
+
+```typescript
+// Engine Entity - Standalone entity
+@Entity()
+export class Engine {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  horsepower: number;
+
+  @Column()
+  engineType: string; // 'V4', 'V6', 'V8'
+
+  @Column()
+  displacement: number; // in cc
+}
+
+// Car Entity - Contains/owns an Engine (Car has an Engine)
+@Entity()
+export class Car {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  make: string;
+
+  @Column()
+  model: string;
+
+  @Column()
+  year: number;
+
+  // One-to-One: Each car has exactly one engine
+  @OneToOne(() => Engine, { cascade: true })
+  @JoinColumn()
+  engine: Engine;
+}
+
+// Another Example: One-to-Many
+@Entity()
+export class Manufacturer {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  name: string;
+
+  // One-to-Many: A manufacturer has many cars
+  @OneToMany(() => Car, (car) => car.manufacturer)
+  cars: Car[];
+}
+
+@Entity()
+export class Car {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  make: string;
+
+  // Many-to-One: Each car belongs to one manufacturer
+  @ManyToOne(() => Manufacturer, (manufacturer) => manufacturer.cars)
+  manufacturer: Manufacturer;
+}
+```
+
+**Key Characteristics of "Has-a":**
+
+- ✅ One entity contains/owns another entity
+- ✅ Separate, independent entities related through associations
+- ✅ Represented through foreign keys in database
+- ✅ Can be one-to-one, one-to-many, or many-to-many
+- ✅ More flexible than inheritance
+- ✅ Multiple related database tables
+
+---
+
+**Comparison Table:**
+
+| Aspect                | Is-a (Inheritance)                   | Has-a (Composition)         |
+| --------------------- | ------------------------------------ | --------------------------- |
+| **Meaning**           | "Car **is a** Vehicle"               | "Car **has an** Engine"     |
+| **Relationship Type** | Inheritance                          | Association                 |
+| **Code Reuse**        | Through class inheritance            | Through composition         |
+| **Database**          | Single table (STI) or multiple (JTI) | Foreign keys between tables |
+| **Flexibility**       | Less flexible                        | More flexible               |
+| **Example**           | Car extends Vehicle                  | Car contains Engine         |
+| **When to Use**       | Specialization/subtyping             | Ownership/containment       |
+
+---
+
+**Practical Example: Complete User & Profile Scenario**
+
+```typescript
+// Is-a Example: Different User Types
+@Entity()
+@TableInheritance({ pattern: "STI", column: { name: "role", type: "varchar" } })
+export class User {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  email: string;
+
+  @Column()
+  password: string;
+}
+
+@ChildEntity("admin")
+export class AdminUser extends User {
+  @Column()
+  adminLevel: number;
+
+  @Column()
+  permissions: string;
+}
+
+@ChildEntity("customer")
+export class CustomerUser extends User {
+  @Column()
+  loyaltyPoints: number;
+}
+
+// Has-a Example: User Has a Profile
+@Entity()
+export class UserProfile {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  firstName: string;
+
+  @Column()
+  lastName: string;
+
+  @Column()
+  phoneNumber: string;
+
+  @Column()
+  address: string;
+}
+
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  email: string;
+
+  @Column()
+  password: string;
+
+  // User has one profile
+  @OneToOne(() => UserProfile, { cascade: true })
+  @JoinColumn()
+  profile: UserProfile;
+}
+```
+
+**When to Choose:**
+
+- **Use "Is-a" when:** You have specialized versions of the same entity (Admin, Customer, Guest users)
+- **Use "Has-a" when:** You have separate entities with ownership/composition relationships (User has Profile, Car has Engine)
+
+
+### TypeORM CreateQueryBuilder:
+- TypeORM offers create, find, findOne, save etc. methods for basic CRUD operations, but for more complex queries, TypeORM provides the `CreateQueryBuilder` API.
+- TypeORM's `CreateQueryBuilder` is a powerful tool for building complex SQL queries in a programmatic way. It allows you to construct queries using a fluent API, making it easier to read and maintain compared to raw SQL strings.
+- example of using `CreateQueryBuilder` to fetch users with their profiles:
+- Docs: https://typeorm.io/docs/query-builder/select-query-builder/ 
+
+```typescript
+const usersWithProfiles = await getRepository(User)
+  .createQueryBuilder("user")
+  .leftJoinAndSelect("user.profile", "profile")
+  .where("user.email LIKE :email", { email: "%@example.com" })
+  .orderBy("user.createdAt", "DESC")
+  .getMany();
